@@ -1,121 +1,71 @@
 function z = CODI (n, p, s)
-% z = CODI (n, p, s)
-%   n : numero de variables de entrada
-%   p : numero total de variables, p >= max (n, mayor indice usado en s)
-%   s : codigo WHILE, sentencias separadas por ';'
-%         Xi:=0   Xi:=Xj   Xi:=Xj+1   Xi:=Xj-1   while Xi!=0 do ... od
-%   z : natural que codifica el programa, como cadena decimal (es enorme)
-%
-%   Es la inversa exacta de DECODI.
-%
-% Example:
-%   CODI (1, 2, "X2:=X1; while X2!=0 do X2:=X2-1 od")
 
-  t = tokenize (s);
-  [codigo, k, pos] = parseCode (t, 1);
-  if (pos <= length (t))
-    error ("CODI: sobra '%s' al final del programa", t{pos});
-  endif
+r = max (n, max (varRegExp (s)));
 
-  n = bigint (n);
-  p = bigint (p);
-  if (n > k)
-    k = n;
-  endif
-  if (p < k)
-    error ("CODI: p tiene que ser al menos %s", char (k));
-  endif
+if (p < r)
+	error ("CODI: p tiene que ser al menos %d", r);
+end
 
-  z = char (cantorK ({n, p - k, codigo}));
+z = cantorK([n (p - r) Codi(s)]);
+
+if (z >= flintmax ())
+	error ("CODI: el numero del programa no cabe en 2^53");
+end
 
 endfunction
 
+function z = Codi (s)
+% Codigo de una secuencia: se corta por los ';' que no esten dentro de un while
 
-function t = tokenize (s)
-  patron = 'while|do|od|X\d+|:=|!=|≠|\d+|[;+\-]';
-  [t, resto] = regexp (s, patron, "match", "split");
-  basura = strtrim (strjoin (resto, " "));
-  if (! isempty (basura))
-    error ("CODI: no entiendo '%s'", basura);
-  endif
+[tok, ini] = regexp(s, "\\<do\\>|\\<od\\>|;", "match", "start");
+prof = 0;
+desde = 1;
+dec = [];
+for i = 1:length (tok)
+	if strcmp (tok{i}, "do")
+		prof++;
+	elseif strcmp (tok{i}, "od")
+		prof--;
+	elseif (prof == 0)
+		dec = [dec codi(s(desde:ini(i)-1))];
+		desde = ini(i) + 1;
+	end
+end
+if ~isempty (strtrim (s(desde:end)))
+	dec = [dec codi(s(desde:end))];
+end
+
+z = god (dec) - 1;
+
 endfunction
 
+function z = codi (s)
+% Numero de una sentencia
 
-function [codigo, k, pos] = parseCode (t, pos)
-% codigo = god([sentencias]) - 1
-  sents = {};
-  k = bigint (1);
-  do
-    [sents{end+1}, kk, pos] = parseSent (t, pos);
-    if (kk > k)
-      k = kk;
-    endif
-    seguir = pos <= length (t) && strcmp (t{pos}, ";");
-    if (seguir)
-      pos++;
-      seguir = pos <= length (t) && ! strcmp (t{pos}, "od");
-    endif
-  until (! seguir)
-  codigo = god (sents) - 1;
+s = strtrim (s);
+w = regexp(s, '^while\s+X(\d+)\s*!=\s*0\s+do\s+(.*)\s+od$', "tokens", "once");
+a = regexp(s, '^X(\d+)\s*:=\s*0$', "tokens", "once");
+b = regexp(s, '^X(\d+)\s*:=\s*X(\d+)$', "tokens", "once");
+c = regexp(s, '^X(\d+)\s*:=\s*X(\d+)\s*([+-])\s*1$', "tokens", "once");
+
+if ~isempty (w)
+	z = 5 * cantorK ([str2double(w{1})-1 Codi(w{2})]) + 4;
+elseif ~isempty (a)
+	z = 5 * (str2double (a{1}) - 1);
+elseif ~isempty (b)
+	z = 5 * cantorK ([str2double(b{1})-1 str2double(b{2})-1]) + 1;
+elseif ~isempty (c)
+	z = 5 * cantorK ([str2double(c{1})-1 str2double(c{2})-1]) + 2 + strcmp (c{3}, "-");
+else
+	error ("CODI: sentencia no valida: '%s'", s);
+end
+
 endfunction
 
+function n = varRegExp (s)
+% Vector of numeric indexes of all variables in a WHILE-code as a string
 
-function [c, k, pos] = parseSent (t, pos)
-  if (pos <= length (t) && strcmp (t{pos}, "while"))
-    [i, pos] = variable (t, pos + 1);
-    if (pos > length (t) || ! any (strcmp (t{pos}, {"!=", "≠"})))
-      error ("CODI: falta '!=' en el while");
-    endif
-    pos = expect (t, pos + 1, "0");
-    pos = expect (t, pos, "do");
-    [cuerpo, k, pos] = parseCode (t, pos);
-    pos = expect (t, pos, "od");
-    c = 5 * cantorK ({i - 1, cuerpo}) + 4;
-    if (i > k)
-      k = i;
-    endif
-    return;
-  endif
+  tok = regexp(s, 'X(\d+)', "tokens");
+  n = unique (cellfun (@(t) str2double (t{1}), tok));
 
-  [i, pos] = variable (t, pos);
-  pos = expect (t, pos, ":=");
-  if (pos <= length (t) && strcmp (t{pos}, "0"))
-    c = 5 * (i - 1);
-    k = i;
-    pos++;
-    return;
-  endif
-
-  [j, pos] = variable (t, pos);
-  tipo = 1;
-  if (pos <= length (t) && any (strcmp (t{pos}, {"+", "-"})))
-    tipo = 2 + strcmp (t{pos}, "-");
-    pos = expect (t, pos + 1, "1");
-  endif
-  c = 5 * cantorK ({i - 1, j - 1}) + tipo;
-  if (i > j)
-    k = i;
-  else
-    k = j;
-  endif
-endfunction
-
-
-function [i, pos] = variable (t, pos)
-  if (pos > length (t) || t{pos}(1) != "X")
-    error ("CODI: se esperaba una variable");
-  endif
-  i = bigint (t{pos}(2:end));
-  if (i == 0)
-    error ("CODI: las variables empiezan en X1");
-  endif
-  pos++;
-endfunction
-
-
-function pos = expect (t, pos, palabra)
-  if (pos > length (t) || ! strcmp (t{pos}, palabra))
-    error ("CODI: se esperaba '%s'", palabra);
-  endif
-  pos++;
 endfunction

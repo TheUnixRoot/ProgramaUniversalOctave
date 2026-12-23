@@ -1,95 +1,97 @@
-function [n, p, s] = DECODI(z)
+function [n, p, s] = DECODI(z) 
 % [n, p, s] = DECODI(z)
-% 	z : natural que codifica un programa WHILE (numero, o cadena si es > 2^53)
-% 	n : numero de variables de entrada
-% 	p : numero total de variables
-% 	s : codigo WHILE
+% 	z : natural number that refers to a WHILE program 
+%		n: amount of input params
+%		p: amount of total params
+%		s: WHILE code
 %
-% Sin argumentos de salida, imprime el programa.
-% Es la inversa exacta de CODI.
-%
+% Produce a syntactically correct program in WHILE language
+% 
 % Example:
 % 	DECODI(5)
 % 
 % Juan Pedro Domínguez Berdún
 %
 
-  [nb, resto] = decantor2 (z);
-  [extra, codigo] = decantor2 (resto);
-  [s, k] = decodeCode (codigo);
-  if (nb > k)
-    k = nb;
-  endif
-
-  n = toOutput (nb);
-  p = toOutput (extra + k);
-
-  if (nargout == 0)
-    printf ("n = %s\np = %s\n%s\n", num2str (n), num2str (p), s);
-    clear n p s;
-  endif
+  s = DeCodi (decantorKi (z, 3, 3));
+  n = decantorKi (z, 3, 1);
+  p = decantorKi (z, 3, 2) + max (n, max (varRegExp (s)));
 
 endfunction
 
 
-function v = toOutput (b)
-% double si es exacto, cadena decimal si no
-  if (b <= flintmax ())
-    v = double (b);
+  function dec = DeCodi (z) 
+  % Generate WHILE-code from a natural number
+  % Uses a loop to decode each sentence from a given WHILE-code encoded in a natural number
+
+    dec = "";
+    for i = 1:L(z+1)
+      aux = decodi (degod (z+1, i));
+      dec = strcat (dec, aux, ";");
+    endfor
+
+endfunction
+
+
+function s = decodi (z)
+% Generate sentences from a natural number depending on the value
+% Matches the number given to a decoding function which returns the 
+% correct sentence (in WHILE-code)
+
+  var = typeSent (z);
+  switch (var)
+  case 0
+    s = strcat("X", num2str (extr(z, 1)), ":=0");                                               # Returns X_:=0
+  case 1
+    s = strcat("X", num2str (extr(z, 1)), ":=X", num2str (extr(z, 2)));                         # Returns X_:=X_
+  case 2
+    s = strcat("X", num2str (extr(z, 1)), ":=X", num2str (extr(z, 2)), "+1");                   # Returns X_:=X_+1
+  case 3
+    s = strcat("X", num2str (extr(z, 1)), ":=X", num2str (extr(z, 2)), "-1");                   # Returns X_:=X_-1
+  otherwise 
+    s = ["while X" num2str(extr (z, 1)) "!=0 do " DeCodi(extr (z, 2)-1) " od"];   # Returns while X_!=0 do ^code^ od
+  endswitch                                                                                     # Where _ is the index of the variable
+  
+endfunction
+
+
+function t = typeSent (z)
+% Returns the type of sentence of the code, from a natural number
+
+  t = mod (z, 5);
+
+endfunction
+
+
+function e = extr (z, i)
+% Gets the subindex of the variables in the assingment sentence or the 
+% encoded number of other WHILE-code. Depending on the kind of the sentece
+
+  if (typeSent (z) == 0)
+    e = 1 + z / 5;
   else
-    v = char (b);
+    e = 1 + (decantorKi (((z - typeSent (z)) / 5), 2, i));
   endif
+
 endfunction
 
 
-function [s, k] = decodeCode (c)
-% c = god([sentencias]) - 1.  k es el mayor indice de variable usado.
-  MAXSENT = 10000;
-  [lm1, resto] = decantor2 (c);
-  if (lm1 >= MAXSENT)
-    error ("DECODI: el programa tiene %s + 1 sentencias, demasiadas para escribirlo", char (lm1));
-  endif
-  len = double (lm1) + 1;
+function l = L (z)
+% Size of the vector encoded in z
 
-  partes = cell (1, len);
-  k = bigint (1);
-  for i = 1:len
-    if (i < len)
-      [sent, resto] = decantor2 (resto);
-    else
-      sent = resto;
-    endif
-    [partes{i}, kk] = decodeSent (sent);
-    if (kk > k)
-      k = kk;
-    endif
-  endfor
-  s = strjoin (partes, "; ");
-endfunction
-
-
-function [s, k] = decodeSent (c)
-% El resto de dividir entre 5 da el tipo de sentencia
-  t = double (mod (c, 5));
-  q = (c - t) / 5;
-
-  if (t == 0)
-    k = q + 1;
-    s = ["X" char(k) ":=0"];
-    return;
-  endif
-
-  [a, b] = decantor2 (q);
-  i = a + 1;
-  if (t == 4)
-    [cuerpo, k] = decodeCode (b);
-    s = ["while X" char(i) "!=0 do " cuerpo " od"];
+  if (z == 0)
+    l = 0;
   else
-    k = b + 1;
-    sufijo = {"", "+1", "-1"}{t};
-    s = ["X" char(i) ":=X" char(k) sufijo];
+    l = decantorKi (z-1, 2, 1) + 1;
   endif
-  if (i > k)
-    k = i;
-  endif
+
+endfunction
+
+
+function n = varRegExp (s)
+% Vector of numeric indexes of all variables in a WHILE-code as a string
+
+  tok = regexp(s, 'X(\d+)', "tokens");
+  n = unique (cellfun (@(t) str2double (t{1}), tok));
+
 endfunction
