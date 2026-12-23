@@ -1,7 +1,6 @@
-function d = DECODI(z) 
-% d = DECODI(z)
+function [n, p, s] = DECODI(z) 
+% [n, p, s] = DECODI(z)
 % 	z : natural number that refers to a WHILE program 
-% 	d : the result of decoding. Its a vector of 3 strings 
 %		n: amount of input params
 %		p: amount of total params
 %		s: WHILE code
@@ -15,11 +14,8 @@ function d = DECODI(z)
 %
 
   s = DeCodi (decantorKi (z, 3, 3));
-  k = max (varRegExp (s));
-  n = num2str (decantorKi (z, 3, 1));
-  p = num2str ((decantorKi (z, 3, 2) + max (decantorKi (z, 3, 1), k)));
-
-  d = strcat ("\n", n, " \n", p, " \n", s);
+  n = decantorKi (z, 3, 1);
+  p = decantorKi (z, 3, 2) + max (n, max (varRegExp (s)));
 
 endfunction
 
@@ -29,14 +25,10 @@ endfunction
   % Uses a loop to decode each sentence from a given WHILE-code encoded in a natural number
 
     dec = "";
-    if(L(z) < 1)
-      dec = decodi(degod (z+1, 0))
-    else
-      for i = 1:L(z)
-        aux = decodi (degod (z+1, i));
-        dec = strcat (dec, aux, ";");
-      endfor
-    endif
+    for i = 1:L(z+1)
+      aux = decodi (degod (z+1, i));
+      dec = strcat (dec, aux, ";");
+    endfor
 
 endfunction
 
@@ -57,7 +49,7 @@ function s = decodi (z)
   case 3
     s = strcat("X", num2str (extr(z, 1)), ":=X", num2str (extr(z, 2)), "-1");                   # Returns X_:=X_-1
   otherwise 
-    s = strcat("while X", num2str (extr (z, 1)), "!=0 do ", DeCodi ((extr (z, 2)-1)), " od");   # Returns while X_!=0 do ^code^ od
+    s = ["while X" num2str(extr (z, 1)) "!=0 do " DeCodi(extr (z, 2)-1) " od"];   # Returns while X_!=0 do ^code^ od
   endswitch                                                                                     # Where _ is the index of the variable
   
 endfunction
@@ -99,17 +91,7 @@ endfunction
 function n = varRegExp (s)
 % Vector of numeric indexes of all variables in a WHILE-code as a string
 
-  n = [];                                # Initializes the return variable as an empty vector
-  indx     = regexp(s, "\\d+(\:|!)");    # Find the indexes of each number from a variable in the code
-  if ~isempty (indx)
-    lastChar = regexp(s, "(\:|!)");        # Find the indexes of next char after a variable in the code
-    numSize  = lastChar - indx;            # Vector of sizes of the numbers
-    for i = 1:length (numSize)
-      n = [n, str2num((substr (s, indx(i), numSize(i))))]; # Extract the indexes from the code and convert as numbers to store in a vector
-    endfor
-    n = unique(n);                         # Sort and delete repeated numbers
-  else 
-    n = 0;
-  endif
+  tok = regexp(s, 'X(\d+)', "tokens");
+  n = unique (cellfun (@(t) str2double (t{1}), tok));
 
 endfunction

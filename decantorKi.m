@@ -43,4 +43,10 @@ function t = d(z)
 % d(z) = min{t in N | cantorK([t o]) > z} -1
 
   t = floor((sqrt(8*z+1)-1)/2);
+  % sqrt redondea cerca de 2^53: se corrige el posible error de 1
+  if (t*(t+1)/2 > z)
+    t--;
+  elseif ((t+1)*(t+2)/2 <= z)
+    t++;
+  endif
 endfunction
