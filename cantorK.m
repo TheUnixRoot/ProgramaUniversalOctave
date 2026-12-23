@@ -1,7 +1,7 @@
 function r = cantorK(x)
 % r = cantorK(x)
-% 	x : vector to apply Cantor function (vector of natural numbers)
-% 	r : result value of the function (natural number)
+% 	x : vector to apply Cantor function (vector or cell of natural numbers)
+% 	r : result value of the function (bigint)
 % 
 % Produce the Cantor codification of the vector of natural numbers for 
 % not empty vectors
@@ -14,19 +14,17 @@ function r = cantorK(x)
 %	Juan Pedro Domínguez Berdún
 % 
 
-  if (length(x) == 1)
-    r = x;
-  elseif (length(x) != 2)
-    y = x(2:length(x));
-    r = cantor2(x(1), cantorK(y));
-  else
-    r = cantor2(x(1), x(2));
+  if (! iscell (x))
+    x = num2cell (x);
   endif
+
+  r = bigint (x{end});
+  for i = length (x)-1:-1:1
+    r = cantor2 (bigint (x{i}), r);
+  endfor
 endfunction
 
 function s = cantor2(x,y)
 % base case where the function is solved
-% used for recursive calls
-
   s = (x+y)*(x+y+1)/2+y;
 endfunction
